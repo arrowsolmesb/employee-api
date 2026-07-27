@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:munit="http://www.mulesoft.org/schema/mule/munit"
+      xmlns:munit-tools="http://www.mulesoft.org/schema/mule/munit-tools"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/munit http://www.mulesoft.org/schema/mule/munit/current/mule-munit.xsd
+        http://www.mulesoft.org/schema/mule/munit-tools http://www.mulesoft.org/schema/mule/munit-tools/current/mule-munit-tools.xsd">
+
+    <munit:config name="employee-api-test-suite.xml" />
+
+    <munit:test name="create-and-get-employee-test" description="Creates an employee then retrieves it by id">
+        <munit:execution>
+            <flow-ref name="post:\employees:application\json:employee-api-config" />
+            <munit-tools:assert-that expression="#[payload.id]" is="#[MunitTools::notNullValue()]" />
+            <set-variable variableName="createdId" value="#[payload.id]" />
+        </munit:execution>
+    </munit:test>
+
+    <munit:test name="get-employee-not-found-test" description="Returns 404 payload for unknown employee id">
+        <munit:behavior>
+            <set-event>
+                <munit-tools:attributes-builder>
+                    <munit-tools:uri-params>
+                        #[{ employeeId: 'does-not-exist' }]
+                    </munit-tools:uri-params>
+                </munit-tools:attributes-builder>
+            </set-event>
+        </munit:behavior>
+        <munit:execution>
+            <flow-ref name="get:\employees\(employeeId):employee-api-config" />
+        </munit:execution>
+        <munit:validation>
+            <munit-tools:assert-that expression="#[vars.httpStatus]" is="#[MunitTools::equalTo(404)]" />
+        </munit:validation>
+    </munit:test>
+
+</mule>

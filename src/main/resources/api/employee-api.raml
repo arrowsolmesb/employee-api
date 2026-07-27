@@ -1,0 +1,90 @@
+#%RAML 1.0
+title: Employee API
+version: v1
+baseUri: http://localhost:8081/api
+
+mediaType: application/json
+
+types:
+  Employee:
+    type: object
+    properties:
+      id:
+        type: string
+        required: false
+      firstName:
+        type: string
+      lastName:
+        type: string
+      email:
+        type: string
+      department:
+        type: string
+      title:
+        type: string
+  Error:
+    type: object
+    properties:
+      message: string
+      errorCode: string
+
+/employees:
+  displayName: Employees
+  get:
+    displayName: List employees
+    responses:
+      200:
+        body:
+          application/json:
+            type: Employee[]
+  post:
+    displayName: Create employee
+    body:
+      application/json:
+        type: Employee
+    responses:
+      201:
+        body:
+          application/json:
+            type: Employee
+      400:
+        body:
+          application/json:
+            type: Error
+  /{employeeId}:
+    uriParameters:
+      employeeId:
+        type: string
+    get:
+      displayName: Get employee by ID
+      responses:
+        200:
+          body:
+            application/json:
+              type: Employee
+        404:
+          body:
+            application/json:
+              type: Error
+    put:
+      displayName: Update employee
+      body:
+        application/json:
+          type: Employee
+      responses:
+        200:
+          body:
+            application/json:
+              type: Employee
+        404:
+          body:
+            application/json:
+              type: Error
+    delete:
+      displayName: Delete employee
+      responses:
+        204:
+        404:
+          body:
+            application/json:
+              type: Error

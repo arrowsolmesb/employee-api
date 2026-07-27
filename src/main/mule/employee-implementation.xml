@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:os="http://www.mulesoft.org/schema/mule/os"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+        http://www.mulesoft.org/schema/mule/os http://www.mulesoft.org/schema/mule/os/current/mule-os.xsd">
+
+    <!-- GET /employees -->
+    <flow name="get:\employees:employee-api-config">
+        <os:retrieve-all doc:name="Retrieve all employees" objectStore="employeeStore" target="allEmployees" />
+        <set-payload value="#[vars.allEmployees pluck ((value, key) -> value)]" />
+    </flow>
+
+    <!-- POST /employees -->
+    <flow name="post:\employees:application\json:employee-api-config">
+        <set-variable variableName="newId" value="#[uuid()]" />
+        <set-payload value='#[%dw 2.0
+output application/json
+var body = payload
+---
+{
+    id: vars.newId,
+    firstName: body.firstName,
+    lastName: body.lastName,
+    email: body.email,
+    department: body.department,
+    title: body.title
+}]' />
+        <os:store doc:name="Store new employee" objectStore="employeeStore" key="#[vars.newId]">
+            <os:value ><![CDATA[#[payload]]]></os:value>
+        </os:store>
+        <set-variable variableName="httpStatus" value="201" />
+    </flow>
+
+    <!-- GET /employees/{employeeId} -->
+    <flow name="get:\employees\(employeeId):employee-api-config">
+        <os:contains doc:name="Check employee exists" objectStore="employeeStore" key="#[attributes.uriParams.employeeId]" target="exists" />
+        <choice>
+            <when expression="#[vars.exists]">
+                <os:retrieve doc:name="Retrieve employee" objectStore="employeeStore" key="#[attributes.uriParams.employeeId]" target="payload" />
+            </when>
+            <otherwise>
+                <set-variable variableName="httpStatus" value="404" />
+                <set-payload value='#[%dw 2.0 output application/json --- { message: "Employee not found", errorCode: "NOT_FOUND" }]' />
+            </otherwise>
+        </choice>
+    </flow>
+
+    <!-- PUT /employees/{employeeId} -->
+    <flow name="put:\employees\(employeeId):application\json:employee-api-config">
+        <os:contains doc:name="Check employee exists" objectStore="employeeStore" key="#[attributes.uriParams.employeeId]" target="exists" />
+        <choice>
+            <when expression="#[vars.exists]">
+                <set-payload value='#[%dw 2.0
+output application/json
+var body = payload
+---
+{
+    id: attributes.uriParams.employeeId,
+    firstName: body.firstName,
+    lastName: body.lastName,
+    email: body.email,
+    department: body.department,
+    title: body.title
+}]' />
+                <os:store doc:name="Update employee" objectStore="employeeStore" key="#[attributes.uriParams.employeeId]" overwrite="true">
+                    <os:value ><![CDATA[#[payload]]]></os:value>
+                </os:store>
+            </when>
+            <otherwise>
+                <set-variable variableName="httpStatus" value="404" />
+                <set-payload value='#[%dw 2.0 output application/json --- { message: "Employee not found", errorCode: "NOT_FOUND" }]' />
+            </otherwise>
+        </choice>
+    </flow>
+
+    <!-- DELETE /employees/{employeeId} -->
+    <flow name="delete:\employees\(employeeId):employee-api-config">
+        <os:contains doc:name="Check employee exists" objectStore="employeeStore" key="#[attributes.uriParams.employeeId]" target="exists" />
+        <choice>
+            <when expression="#[vars.exists]">
+                <os:remove doc:name="Remove employee" objectStore="employeeStore" key="#[attributes.uriParams.employeeId]" />
+                <set-variable variableName="httpStatus" value="204" />
+                <set-payload value="#[null]" />
+            </when>
+            <otherwise>
+                <set-variable variableName="httpStatus" value="404" />
+                <set-payload value='#[%dw 2.0 output application/json --- { message: "Employee not found", errorCode: "NOT_FOUND" }]' />
+            </otherwise>
+        </choice>
+    </flow>
+
+</mule>
